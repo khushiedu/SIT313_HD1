@@ -1,4 +1,4 @@
-// featured articles, each one is shown as a card
+
 export const articles = [
     {
         id: 1,
