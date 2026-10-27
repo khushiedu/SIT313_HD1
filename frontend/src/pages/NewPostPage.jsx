@@ -1,20 +1,22 @@
 import { useState } from "react";
+import { useAuth } from "../context/AuthContext.jsx";
+import { apiRequest } from "../api.js";
 
 function NewPostPage() {
+  const { user, token } = useAuth();
   const [postType, setPostType] = useState("question");
-
-  // One state value for each input box
   const [title, setTitle] = useState("");
-  const [description, setDescription] = useState(""); // question only
-  const [abstract, setAbstract] = useState("");       // article only
-  const [articleText, setArticleText] = useState(""); // article only
+  const [description, setDescription] = useState("");
+  const [abstract, setAbstract] = useState("");
+  const [articleText, setArticleText] = useState("");
   const [tags, setTags] = useState("");
 
-  // Checks the shared title and tags, then the fields needed for the selected post type.
   function validate() {
     if (title.trim().length < 5) {
       return "Please enter a title (at least 5 characters).";
     }
+
+    // Questions and articles have different required fields.
     if (postType === "question") {
       if (description.trim().length < 10) {
         return "Please describe your problem (at least 10 characters).";
@@ -27,6 +29,8 @@ function NewPostPage() {
         return "Please enter your article text (at least 30 characters).";
       }
     }
+
+    // Ignore empty tags, like the extra space after a comma.
     const tagList = tags.split(",").map((t) => t.trim()).filter((t) => t !== "");
     if (tagList.length === 0) {
       return "Please add at least 1 tag.";
@@ -37,23 +41,50 @@ function NewPostPage() {
 
     return "";
   }
-  // Only show the success message and clear fields after all post details are valid.
-  function handlePost(e) {
+
+  async function handlePost(e) {
     e.preventDefault();
+
+    // Posts need an account, and the server checks the token again.
+    if (!user) {
+      alert("Error: Please log in to create a post.");
+      return;
+    }
 
     const message = validate();
     if (message) {
-      alert("Error: " + message); 
+      alert("Error: " + message);
       return;
     }
-    alert("Your post has been sent!");
 
+    const result = await apiRequest("/posts", {
+      method: "POST",
+      token,
+      body: {
+        type: postType,
+        title,
+        description,
+        abstract,
+        articleText,
+        tags: tags.split(",").map((t) => t.trim()).filter((t) => t !== ""),
+      },
+    });
+
+    if (!result.ok) {
+      alert("Error: " + result.data.message);
+      return;
+    }
+
+    alert(result.data.message);
+
+    // Clear the form after the post has been saved.
     setTitle("");
     setDescription("");
     setAbstract("");
     setArticleText("");
     setTags("");
   }
+
   return (
     <section className="post-page">
       <form onSubmit={handlePost}>
@@ -98,6 +129,7 @@ function NewPostPage() {
             }
           />
         </label>
+
         {postType === "question" ? (
           <label className="post-field">
             Describe your problem
@@ -130,6 +162,7 @@ function NewPostPage() {
             </label>
           </>
         )}
+
         <label className="post-field">
           Tags
           <input
@@ -139,6 +172,7 @@ function NewPostPage() {
             placeholder={"Please add up to 3 tags (separated by commas) to describe what your " + postType + " is about e.g., Java"}
           />
         </label>
+
         <div className="post-actions">
           <button type="submit" className="post-submit">Post</button>
         </div>

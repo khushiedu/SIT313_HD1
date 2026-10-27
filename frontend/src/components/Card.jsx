@@ -1,7 +1,6 @@
 function Card({ item }) {
     return (
         <article className="card">
-            {/* Each card keeps the content and its author rating together. */}
             <img
                 src={item.image}
                 alt={item.title}

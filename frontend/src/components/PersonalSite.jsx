@@ -19,7 +19,6 @@ const photos = [
 function PersonalSite() {
   return (
     <div className="personal-site">
-      {/* The banner introduces the portfolio before the project and photo sections. */}
       <div className="banner">
         <img
           src="https://images.pexels.com/photos/30495231/pexels-photo-30495231.jpeg"
@@ -41,7 +40,6 @@ function PersonalSite() {
         <h2 className="heading-large">Here's what I've done so far</h2>
       </section>
 
-      {/* Project and photo lists are rendered from arrays to keep the page easy to update. */}
       <section id="work" className="work">
         <div className="work-list">
           {workItems.map((item) => (

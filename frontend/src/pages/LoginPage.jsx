@@ -1,16 +1,16 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { signInUser } from "../firebase.js";
+import { useAuth } from "../context/AuthContext.jsx";
 
 function LoginPage() {
   const navigate = useNavigate();
+  const { login } = useAuth();
   const [formData, setFormData] = useState({ email: "", password: "" });
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
   const handleChange = (event) => {
     const { name, value } = event.target;
-    // Matching input names to form state keeps both fields updated with one handler.
     setFormData((current) => ({ ...current, [name]: value }));
   };
 
@@ -19,10 +19,10 @@ function LoginPage() {
     setError("");
     setSuccess("");
 
+    // Trim spaces from the email, but leave the password as entered.
     const email = formData.email.trim();
     const password = formData.password;
 
-    // Catch empty or malformed details before making the sign-in request.
     if (!email || !password) {
       setError("Please enter both your email and password.");
       return;
@@ -34,20 +34,16 @@ function LoginPage() {
       return;
     }
 
-    try {
-      const user = await signInUser(email, password);
+    const result = await login(email, password);
 
-      if (!user) {
-        setError("Your email or password is incorrect. Please try again or sign up for a free account.");
-        return;
-      }
-
-      // A short delay gives the success message time to appear before navigation.
-      setSuccess("Login successful. Redirecting to the home page...");
-      setTimeout(() => navigate("/"), 700);
-    } catch (submitError) {
-      setError(submitError.message || "There was a problem signing you in.");
+    if (!result.ok) {
+      setError(result.data.message);
+      return;
     }
+
+    // Give the success message a moment before leaving the page.
+    setSuccess("Login successful. Redirecting to the home page...");
+    setTimeout(() => navigate("/"), 700);
   };
 
   return (
@@ -55,11 +51,10 @@ function LoginPage() {
       <div className="auth-card">
         <div className="auth-header auth-header-row">
           <h1>Login</h1>
-          {/* Takes the user to the sign-up page */}
           <Link to="/signup" className="outline-button">Sign up</Link>
         </div>
 
-        <form onSubmit={handleSubmit} className="auth-form">
+        <form onSubmit={handleSubmit} className="auth-form" noValidate>
           <label>
             Your email
             <input
@@ -69,7 +64,6 @@ function LoginPage() {
               onChange={handleChange}
               placeholder="Email"
               autoComplete="email"
-              required
             />
           </label>
 
@@ -82,7 +76,6 @@ function LoginPage() {
               onChange={handleChange}
               placeholder="Password"
               autoComplete="current-password"
-              required
             />
           </label>
 

@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { createUserAccount } from "../firebase.js";
+import { useAuth } from "../context/AuthContext.jsx";
 
 function SignUpPage() {
   const navigate = useNavigate();
+  const { register } = useAuth();
   const [formData, setFormData] = useState({
-    fullName: "",
+    name: "",
     email: "",
     password: "",
     confirmPassword: "",
@@ -15,7 +16,6 @@ function SignUpPage() {
 
   const handleChange = (event) => {
     const { name, value } = event.target;
-    // The input name connects each field to the matching form value.
     setFormData((current) => ({ ...current, [name]: value }));
   };
 
@@ -24,43 +24,36 @@ function SignUpPage() {
     setError("");
     setSuccess("");
 
-    const nameParts = formData.fullName.trim().split(/\s+/);
-    const email = formData.email.trim();
-    const password = formData.password;
-    const confirmPassword = formData.confirmPassword;
+    const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-    // Validate account details before creating a user in Firebase.
-    if (nameParts.length < 2) {
+    // The form asks for a full name, not just a first name.
+    if (formData.name.trim().split(/\s+/).length < 2) {
       setError("Please enter your first and last name.");
       return;
     }
-
-    const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailPattern.test(email)) {
+    if (!emailPattern.test(formData.email.trim())) {
       setError("Please enter a valid email address.");
       return;
     }
-
-    if (password.length < 6) {
+    if (formData.password.length < 6) {
       setError("Your password must be at least 6 characters long.");
       return;
     }
-
-    if (password !== confirmPassword) {
+    if (formData.password !== formData.confirmPassword) {
       setError("Your passwords do not match.");
       return;
     }
 
-    try {
-      const firstName = nameParts.shift();
-      const lastName = nameParts.join(" ");
-      await createUserAccount({ firstName, lastName, email, password });
-      // New accounts are sent to login after the confirmation message appears.
-      setSuccess("Account created successfully. Redirecting to the login page...");
-      setTimeout(() => navigate("/login"), 800);
-    } catch (submitError) {
-      setError(submitError.message || "Unable to create your account.");
+    // The backend creates the account; users log in after signing up.
+    const result = await register(formData);
+
+    if (!result.ok) {
+      setError(result.data.message);
+      return;
     }
+
+    setSuccess(result.data.message);
+    setTimeout(() => navigate("/login"), 800);
   };
 
   return (
@@ -70,17 +63,16 @@ function SignUpPage() {
           <h2>Create a DEV@Deakin Account</h2>
         </div>
 
-        <form onSubmit={handleSubmit} className="auth-form">
+        <form onSubmit={handleSubmit} className="auth-form" noValidate>
           <label>
             Name*
             <input
               type="text"
-              name="fullName"
-              value={formData.fullName}
+              name="name"
+              value={formData.name}
               onChange={handleChange}
               placeholder="Full name"
               autoComplete="name"
-              required
             />
           </label>
 
@@ -93,7 +85,6 @@ function SignUpPage() {
               onChange={handleChange}
               placeholder="Email"
               autoComplete="email"
-              required
             />
           </label>
 
@@ -106,8 +97,6 @@ function SignUpPage() {
               onChange={handleChange}
               placeholder="Password"
               autoComplete="new-password"
-              minLength={6}
-              required
             />
           </label>
 
@@ -120,7 +109,6 @@ function SignUpPage() {
               onChange={handleChange}
               placeholder="Confirm password"
               autoComplete="new-password"
-              required
             />
           </label>
 

@@ -5,7 +5,6 @@ import { articles, tutorials } from "../../../data/data.js";
 function HomePage() {
   return (
     <>
-      {/* The homepage combines the personal introduction with featured learning content. */}
       <PersonalSite />
 
       <CardSection

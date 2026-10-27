@@ -14,7 +14,7 @@ function Footer() {
     async function handleSubscribe(event) {
         event.preventDefault();
 
-        // Check the address before sending it to the subscription endpoint.
+        // Check the email before sending it to the backend.
         if (!emailPattern.test(email.trim())) {
             setMessage({ type: "error", text: "Please enter a valid email address." });
             return;
@@ -28,7 +28,7 @@ function Footer() {
             const data = await response.json();
 
             if (response.ok) {
-                // A successful subscription clears the form and shows the server response.
+                // Clear the field only after the subscription succeeds.
                 setMessage({ type: "success", text: data.message });
                 setEmail("");
             } else {
