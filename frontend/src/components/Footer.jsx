@@ -1,10 +1,10 @@
 import { useState } from "react";
+import { API_URL } from "../api"; // adjust the path to where your API helper file lives
 
 const exploreLinks = ["Home", "Questions", "Articles", "Tutorials"];
 const supportLinks = ["FAQs", "Help", "Contact Us"];
 const bottomLinks = ["Privacy Policy", "Terms", "Code of Conduct"];
 
-const API_URL = "http://localhost:3000";
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function Footer() {

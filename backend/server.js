@@ -1,4 +1,3 @@
-
 require("dotenv").config();
 
 const express = require("express");
@@ -9,9 +8,15 @@ const { initializeApp, cert } = require("firebase-admin/app");
 const { getFirestore } = require("firebase-admin/firestore");
 const sgMail = require("@sendgrid/mail");
 
-// Connect to Firebase
+// Connect to Firebase.
+// On Render the key comes from an environment variable;
+// on your laptop it falls back to the local file.
+const serviceAccount = process.env.FIREBASE_SERVICE_ACCOUNT
+  ? JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT)
+  : require("./serviceAccountKey.json");
+
 initializeApp({
-  credential: cert(require("./serviceAccountKey.json")),
+  credential: cert(serviceAccount),
 });
 
 const db = getFirestore();
@@ -26,8 +31,10 @@ const JWT_SECRET = process.env.JWT_SECRET;
 if (process.env.SENDGRID_API_KEY) {
   sgMail.setApiKey(process.env.SENDGRID_API_KEY);
 }
-// Allow requests from the frontend
-app.use(cors({ origin: "http://localhost:5173" }));
+// Allow requests from the frontend (the live site on Render, localhost when developing)
+app.use(
+  cors({ origin: process.env.FRONTEND_URL || "http://localhost:5173" })
+);
 app.use(express.json());
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 // Find a user using their email
@@ -424,5 +431,5 @@ app.post("/subscribe", async (req, res) => {
 
 // Start the backend server
 app.listen(PORT, () => {
-  console.log(`Server running on http://localhost:${PORT}`);
+  console.log(`Server running on port ${PORT}`);
 });
