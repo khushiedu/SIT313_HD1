@@ -9,8 +9,6 @@ const { getFirestore } = require("firebase-admin/firestore");
 const sgMail = require("@sendgrid/mail");
 
 // Connect to Firebase.
-// On Render the key comes from an environment variable;
-// on your laptop it falls back to the local file.
 const serviceAccount = process.env.FIREBASE_SERVICE_ACCOUNT
   ? JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT)
   : require("./serviceAccountKey.json");
@@ -31,7 +29,7 @@ const JWT_SECRET = process.env.JWT_SECRET;
 if (process.env.SENDGRID_API_KEY) {
   sgMail.setApiKey(process.env.SENDGRID_API_KEY);
 }
-// Allow requests from the frontend (the live site on Render, localhost when developing)
+// Allow requests from the frontend 
 app.use(
   cors({ origin: process.env.FRONTEND_URL || "http://localhost:5173" })
 );
@@ -61,7 +59,6 @@ function requireAuth(req, res, next) {
   const token = header.startsWith("Bearer ")
     ? header.slice(7)
     : "";
-
   try {
     req.user = jwt.verify(token, JWT_SECRET);
     next();
@@ -71,14 +68,26 @@ function requireAuth(req, res, next) {
     });
   }
 }
+// Read the JWT if there is one, but let visitors through without it
+function optionalAuth(req, res, next) {
+  const header = req.headers.authorization || "";
+  const token = header.startsWith("Bearer ")
+    ? header.slice(7)
+    : "";
 
+  try {
+    req.user = jwt.verify(token, JWT_SECRET);
+  } catch (error) {
+    req.user = null;
+  }
+  next();
+}
 // Check the payment form for the demo
 function validatePayment(body) {
   const cardName = String(body.cardName || "").trim();
   const cardNumber = String(body.cardNumber || "").replace(/[\s-]/g, "");
   const expiry = String(body.expiry || "").trim();
   const cvc = String(body.cvc || "").trim();
-
   if (cardName.length < 2) {
     return "Please enter the name on the card.";
   }
@@ -94,7 +103,6 @@ function validatePayment(body) {
   if (!match) {
     return "Please enter the expiry date as MM/YY.";
   }
-
   const month = Number(match[1]);
   const year = 2000 + Number(match[2]);
   const now = new Date();
@@ -106,11 +114,9 @@ function validatePayment(body) {
   ) {
     return "This card has expired.";
   }
-
   if (!/^\d{3,4}$/.test(cvc)) {
     return "Please enter a valid security code.";
   }
-
   return "";
 }
 // Create a new user account
@@ -126,13 +132,11 @@ app.post("/register", async (req, res) => {
         message: "Please enter your first and last name.",
       });
     }
-
     if (!emailPattern.test(cleanEmail)) {
       return res.status(400).json({
         message: "Please enter a valid email address.",
       });
     }
-
     if (
       typeof password !== "string" ||
       password.length < 6 ||
@@ -142,7 +146,6 @@ app.post("/register", async (req, res) => {
         message: "Your password must be between 6 and 72 characters.",
       });
     }
-
     if (password !== confirmPassword) {
       return res.status(400).json({
         message: "Your passwords do not match.",
@@ -246,7 +249,6 @@ app.get("/me", requireAuth, async (req, res) => {
     });
   }
 });
-
 // Upgrade the logged-in user's plan
 app.post("/upgrade", requireAuth, async (req, res) => {
   try {
@@ -298,6 +300,7 @@ app.post("/posts", requireAuth, async (req, res) => {
   try {
     const {
       type,
+      plan,
       title,
       description,
       abstract,
@@ -317,6 +320,11 @@ app.post("/posts", requireAuth, async (req, res) => {
       });
     }
 
+    if (plan !== "free" && plan !== "paid") {
+      return res.status(400).json({
+        message: "Please choose a post plan.",
+      });
+    }
     if (cleanTitle.length < 5) {
       return res.status(400).json({
         message: "Please enter a title (at least 5 characters).",
@@ -325,13 +333,13 @@ app.post("/posts", requireAuth, async (req, res) => {
     // Link the post to the logged-in user
     const post = {
       type,
+      plan,
       title: cleanTitle,
       tags: cleanTags,
       authorId: req.user.id,
       authorName: req.user.name,
       createdAt: new Date().toISOString(),
     };
-
     if (type === "question") {
       const cleanDescription = String(description || "").trim();
 
@@ -340,7 +348,6 @@ app.post("/posts", requireAuth, async (req, res) => {
           message: "Please describe your problem (at least 10 characters).",
         });
       }
-
       post.description = cleanDescription;
     } else {
       const cleanAbstract = String(abstract || "").trim();
@@ -387,6 +394,55 @@ app.post("/posts", requireAuth, async (req, res) => {
     });
   }
 });
+// Return full posts or locked previews based on the user's plan.
+app.get("/posts", optionalAuth, async (req, res) => {
+  try {
+    let isPaid = false;
+
+    // Check the plan saved in Firestore.
+    if (req.user) {
+      const userDoc = await users.doc(req.user.id).get();
+      isPaid = userDoc.exists && userDoc.data().plan === "paid";
+    }
+
+    const snapshot = await posts.get();
+
+    const list = snapshot.docs
+      .map((doc) => {
+        const { authorId, ...post } = doc.data();
+        const plan = post.plan || "free";
+
+        // Only send safe details for locked posts.
+        if (plan === "paid" && !isPaid) {
+          return {
+            id: doc.id,
+            type: post.type,
+            plan,
+            title: post.title,
+            tags: post.tags || [],
+            authorName: post.authorName,
+            createdAt: post.createdAt,
+            locked: true,
+          };
+        }
+        return {
+          id: doc.id,
+          ...post,
+          plan,
+          locked: false,
+        };
+      })
+      .sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
+
+    res.status(200).json({ posts: list });
+  } catch (error) {
+    console.error("Browse error:", error.message);
+
+    res.status(500).json({
+      message: "Posts could not be loaded. Please try again later.",
+    });
+  }
+});
 // Send a welcome email to the subscriber
 app.post("/subscribe", async (req, res) => {
   try {
@@ -428,7 +484,6 @@ app.post("/subscribe", async (req, res) => {
     });
   }
 });
-
 // Start the backend server
 app.listen(PORT, () => {
   console.log(`Server running on port ${PORT}`);

@@ -5,6 +5,7 @@ import { apiRequest } from "../api.js";
 function NewPostPage() {
   const { user, token } = useAuth();
   const [postType, setPostType] = useState("question");
+  const [postPlan, setPostPlan] = useState("free");
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [abstract, setAbstract] = useState("");
@@ -62,6 +63,7 @@ function NewPostPage() {
       token,
       body: {
         type: postType,
+        plan: postPlan,
         title,
         description,
         abstract,
@@ -111,6 +113,30 @@ function NewPostPage() {
               onChange={(e) => setPostType(e.target.value)}
             />
             Article
+          </label>
+        </div>
+
+        <div className="post-type">
+          <span>Select Post Plan:</span>
+          <label>
+            <input
+              type="radio"
+              name="postPlan"
+              value="free"
+              checked={postPlan === "free"}
+              onChange={(e) => setPostPlan(e.target.value)}
+            />
+            Free
+          </label>
+          <label>
+            <input
+              type="radio"
+              name="postPlan"
+              value="paid"
+              checked={postPlan === "paid"}
+              onChange={(e) => setPostPlan(e.target.value)}
+            />
+            Paid
           </label>
         </div>
 

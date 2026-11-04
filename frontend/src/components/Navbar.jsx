@@ -10,13 +10,11 @@ function Navbar() {
     // Send the user home after clearing their session.
     navigate("/");
   }
-
   return (
     <nav className="navbar" aria-label="Main navigation">
       <Link className="brand" to="/">
         DEV@Deakin
       </Link>
-
       <input
         className="nav-search"
         type="search"
@@ -25,13 +23,15 @@ function Navbar() {
       />
 
       <div className="nav-actions">
+        <Link className="nav-link" to="/browse">
+          Browse Posts
+        </Link>
         <Link className="nav-link" to="/pricing">
           Pricing
         </Link>
         <Link className="post-button" to="/post">
           Post
         </Link>
-
         {user ? (
           <>
             <span className="nav-user">{user.name.split(" ")[0]}</span>
